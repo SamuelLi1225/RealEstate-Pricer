@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GeoPrice — Real Estate Pattern Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --panel: #111118;
+    --border: #1e1e2e;
+    --accent: #00ff88;
+    --accent2: #ff6b35;
+    --text: #e8e8f0;
+    --muted: #555570;
+    --low: #1a4a2e;
+    --mid: #4a6a1a;
+    --high: #6a2a1a;
+    --low-bright: #00ff88;
+    --mid-bright: #ffcc00;
+    --high-bright: #ff4444;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    flex-shrink: 0;
+    z-index: 1000;
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .logo span { color: var(--accent); }
+
+  .search-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .search-bar input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    padding: 8px 14px;
+    width: 260px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .search-bar input:focus { border-color: var(--accent); }
+  .search-bar input::placeholder { color: var(--muted); }
+
+  .search-bar button {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .search-bar button:hover { opacity: 0.85; }
+
+  .tag {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  #map {
+    flex: 1;
+    background: #0d0d14;
+  }
+
+  .sidebar {
+    width: 300px;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+
+  .sidebar-section {
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar-label {
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 12px;
+  }
+
+  .legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .stat-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 12px;
+  }
+
+  .stat-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .stat-label {
+    font-size: 9px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .neighborhood-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .neighborhood-item {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .neighborhood-item:hover { border-color: var(--accent); }
+
+  .neighborhood-name { font-size: 11px; }
+
+  .neighborhood-price {
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .price-low { color: var(--low-bright); }
+  .price-mid { color: var(--mid-bright); }
+  .price-high { color: var(--high-bright); }
+
+  .status-bar {
+    padding: 8px 24px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  #status-text { color: var(--accent); }
+
+  .loading-overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(10,10,15,0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--accent);
+    letter-spacing: 2px;
+    display: none;
+  }
+
+  .pulse {
+    animation: pulse 1.2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* Leaflet dark theme overrides */
+  .leaflet-tile { filter: brightness(0.4) saturate(0.3) hue-rotate(200deg); }
+  .leaflet-control-zoom a {
+    background: var(--panel) !important;
+    color: var(--text) !important;
+    border-color: var(--border) !important;
+  }
+  .leaflet-popup-content-wrapper {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--accent);
+    border-radius: 0;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+  }
+  .leaflet-popup-tip { background: var(--panel); }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Geo<span>Price</span></div>
+    <div class="tag">Real Estate Pattern Analyzer</div>
+  </div>
+  <div class="search-bar">
+    <input type="text" id="city-input" placeholder="Enter city (e.g. Katy, TX)" value="Katy, TX"/>
+    <button onclick="loadCity()">Analyze</button>
+  </div>
+</header>
+
+<div class="main" style="position:relative;">
+  <div id="map"></div>
+  <div class="loading-overlay" id="loading"><span class="pulse">ANALYZING...</span></div>
+
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Price Legend</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#00ff88"></div><span>Budget (&lt;$300K)</span></div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ffcc00"></div><span>Mid-Range ($300K–$600K)</span></div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ff4444"></div><span>Premium (&gt;$600K)</span></div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Market Summary</div>
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-value" id="stat-median">—</div>
+          <div class="stat-label">Median Price</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-neighborhoods">—</div>
+          <div class="stat-label">Neighborhoods</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-low">—</div>
+          <div class="stat-label">Entry Point</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-high">—</div>
+          <div class="stat-label">Top Tier</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-section" style="flex:1;">
+      <div class="sidebar-label">Neighborhoods</div>
+      <div class="neighborhood-list" id="neighborhood-list">
+        <div style="color:var(--muted);font-size:11px;">Search a city to load data.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="status-bar">
+  <span id="status-text">READY — Enter a city to begin analysis</span>
+  <span>DATA: Nominatim OSM + Simulated Market Data</span>
+</div>
+
+<script>
+// Initialize map
+const map = L.map('map', { zoomControl: true }).setView([29.785, -95.824], 12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+
+let markers = [];
+let circles = [];
+
+// Simulated neighborhood data generator based on city
+function generateNeighborhoodData(cityName, lat, lng) {
+  const seed = cityName.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+  const rand = (min, max, offset = 0) => {
+    const x = Math.sin(seed + offset) * 10000;
+    return min + ((x - Math.floor(x)) * (max - min));
+  };
+
+  const neighborhoodNames = [
+    'Downtown Core', 'Riverside District', 'Northgate', 'Eastwood',
+    'Westside Heights', 'Midtown', 'Old Town', 'Harbor View',
+    'University Area', 'South End', 'Lakefront', 'Commerce Park',
+    'Green Valley', 'Hillcrest', 'Maple Grove'
+  ];
+
+  return neighborhoodNames.map((name, i) => {
+    const basePrice = rand(180000, 900000, i * 7);
+    const latOffset = rand(-0.06, 0.06, i * 3);
+    const lngOffset = rand(-0.06, 0.06, i * 5);
+    return {
+      name,
+      price: Math.round(basePrice / 1000) * 1000,
+      lat: lat + latOffset,
+      lng: lng + lngOffset,
+      radius: rand(400, 900, i * 11),
+      yoy: (rand(-5, 18, i * 13)).toFixed(1)
+    };
+  });
+}
+
+function getPriceColor(price) {
+  if (price < 300000) return '#00ff88';
+  if (price < 600000) return '#ffcc00';
+  return '#ff4444';
+}
+
+function getPriceClass(price) {
+  if (price < 300000) return 'price-low';
+  if (price < 600000) return 'price-mid';
+  return 'price-high';
+}
+
+function formatPrice(p) {
+  if (p >= 1000000) return '$' + (p/1000000).toFixed(1) + 'M';
+  return '$' + (p/1000).toFixed(0) + 'K';
+}
+
+function clearMap() {
+  markers.forEach(m => map.removeLayer(m));
+  circles.forEach(c => map.removeLayer(c));
+  markers = []; circles = [];
+}
+
+async function loadCity() {
+  const cityInput = document.getElementById('city-input').value.trim();
+  if (!cityInput) return;
+
+  document.getElementById('loading').style.display = 'flex';
+  document.getElementById('status-text').textContent = `GEOCODING: ${cityInput}...`;
+
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(cityInput)}&format=json&limit=1`);
+    const data = await res.json();
+
+    if (!data.length) {
+      document.getElementById('status-text').textContent = `ERROR: City not found — try again`;
+      document.getElementById('loading').style.display = 'none';
+      return;
+    }
+
+    const { lat, lon, display_name } = data[0];
+    const centerLat = parseFloat(lat);
+    const centerLng = parseFloat(lon);
+
+    map.setView([centerLat, centerLng], 12);
+    clearMap();
+
+    const neighborhoods = generateNeighborhoodData(cityInput, centerLat, centerLng);
+
+    // Plot neighborhoods
+    neighborhoods.forEach(n => {
+      const color = getPriceColor(n.price);
+
+      const circle = L.circle([n.lat, n.lng], {
+        color: color,
+        fillColor: color,
+        fillOpacity: 0.25,
+        weight: 1.5,
+        radius: n.radius
+      }).addTo(map);
+
+      circle.bindPopup(`
+        <div style="font-family:'Space Mono',monospace;">
+          <div style="font-size:13px;font-weight:700;margin-bottom:6px;">${n.name}</div>
+          <div style="color:#aaa;font-size:10px;margin-bottom:4px;">MEDIAN PRICE</div>
+          <div style="color:${color};font-size:16px;font-weight:700;margin-bottom:8px;">${formatPrice(n.price)}</div>
+          <div style="font-size:10px;color:#aaa;">YOY CHANGE: <span style="color:${parseFloat(n.yoy)>0?'#00ff88':'#ff4444'}">${n.yoy > 0 ? '+' : ''}${n.yoy}%</span></div>
+        </div>
+      `);
+
+      circles.push(circle);
+    });
+
+    // Update sidebar stats
+    const prices = neighborhoods.map(n => n.price).sort((a,b) => a-b);
+    const median = prices[Math.floor(prices.length/2)];
+    document.getElementById('stat-median').textContent = formatPrice(median);
+    document.getElementById('stat-neighborhoods').textContent = neighborhoods.length;
+    document.getElementById('stat-low').textContent = formatPrice(prices[0]);
+    document.getElementById('stat-high').textContent = formatPrice(prices[prices.length-1]);
+
+    // Update neighborhood list
+    const list = document.getElementById('neighborhood-list');
+    list.innerHTML = '';
+    neighborhoods.sort((a,b) => a.price - b.price).forEach(n => {
+      const div = document.createElement('div');
+      div.className = 'neighborhood-item';
+      div.innerHTML = `
+        <span class="neighborhood-name">${n.name}</span>
+        <span class="neighborhood-price ${getPriceClass(n.price)}">${formatPrice(n.price)}</span>
+      `;
+      div.onclick = () => {
+        map.setView([n.lat, n.lng], 14);
+      };
+      list.appendChild(div);
+    });
+
+    document.getElementById('status-text').textContent = `LOADED: ${display_name.split(',').slice(0,2).join(',')} — ${neighborhoods.length} neighborhoods analyzed`;
+
+  } catch(e) {
+    document.getElementById('status-text').textContent = 'ERROR: Failed to load city data';
+  }
+
+  document.getElementById('loading').style.display = 'none';
+}
+
+// Load Katy by default
+window.onload = () => loadCity();
+</script>
+</body>
+</html>
